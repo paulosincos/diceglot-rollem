@@ -104,6 +104,9 @@ class Parser {
     // Safeguard SRL2 (docs/safeguards.md): a part of a roll that a space took away is not a comment.
     const lost = /^(?:\d*d[\dF]|!|ns(?![a-z])|[dt]?aro(?![a-z])|(?:kh|kl|k|dh|dl|c)\d)\S*/.exec(r.rest());
     if (lost) throw new DiceError(message('textLooksLikeDice', { text: lost[0], pos: r.position + 1 }));
+    // `4d6 [fire] + 1`: other notations have a label there, and the formula goes on after it.
+    const label = /^((?:\[[^\]]*\]\s*)+)([-+*/<>=]+[\s(]*(?:\d|d[\dF]|[BGW]\d)\S*)/.exec(r.rest());
+    if (label) throw new DiceError(message('textLooksLikeDice', { text: label[2], pos: r.position + label[1].length + 1 }));
   }
 
   // Calculations. Each one leaves the cursor just after its last character.

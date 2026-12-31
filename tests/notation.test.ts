@@ -206,6 +206,11 @@ test('the text at the end is a comment', () => {
 test('a part that a space took away is not a comment (Safeguard SRL2)', () => {
   for (const formula of ['4d6 k3', '4d6 d1', '4d6 ns', '4d6 !', '1d20 2d6', '1d20 dF', '2d6 daro', '1d20 c19 hit']) assert.equal(code(formula), 'textLooksLikeDice', formula);
   for (const formula of ['1d20 dagger', '1d20 3 goblins', '1d20 \\k3', '1d20 nstuff', '1d20 cleave', '1d20 around', '1d20 élan']) assert.equal(code(formula), null, formula);
+  // After a label in brackets, as other notations have, the rest of the formula would be lost with it.
+  for (const formula of ['4d6 [fire] + 1', '4d6 [fire]+1', '4d6 [fire] - 1d8 [cold]', '4d6 [a] [b] * (2 + 1)', '4d6 [fire] >= 12', '4d6 [fire] + dF', '4d6 + 2 [] + B4']) assert.equal(code(formula), 'textLooksLikeDice', formula);
+  for (const formula of ['4d6 [fire]', '4d6 + 1 [fire]', '4d6 [fire] and more', '4d6 [fire] - my sword', '4d6 [fire', '4d6 \\[fire] + 1', '4d6 [fire] \\+ 1']) assert.equal(code(formula), null, formula);
+  assert.match(error('4d6 [fire] + 1'), /^"\+ 1" at position 12 is after a space/);
+  assert.equal(total('4d6 + 1 [fire]', [[6, 1, 2, 3, 4]]), 11);
 });
 
 test('a formula that can have two results needs parentheses (Safeguard SRL3)', () => {
