@@ -13,3 +13,4 @@ The choices of design of this package. An id is never reused, and a decision cha
 | DRL7 | What belongs to the bot, and not to the notation, is for the program: prefixes, limits, and rolls inside a text. |
 | DRL8 | The first version changes nothing in diceglot. What needs a change there is in the roadmap of the README. |
 | DRL9 | The package follows [semantic versioning](../README.md#versions) from 2.0.0 on, at its own pace. It starts at 2.0.0, as the other notations did, and after that the numbers are not kept equal. A point in doubt that turns out to be wrong is a fix, and so a patch. |
+| DRL10 | Every error has a code of diceglot, `message(code, values)`, so a program can say it in another language ([S70](https://github.com/paulosincos/diceglot/blob/main/docs/safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code) of diceglot). A new kind of error gets its code there first, and the lint fails on one that is only a text. |
