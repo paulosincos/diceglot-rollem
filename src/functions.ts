@@ -3,15 +3,7 @@
  * operators of the notation.
  */
 import { message } from 'diceglot';
-import type { FunctionArg, FunctionContext, RolledDie, RolledItem, RollFunction } from 'diceglot';
-
-/** The only result of an argument, as a number. */
-function single(arg: FunctionArg, ctx: FunctionContext): { value: number; dice: readonly RolledDie[]; item: RolledItem } {
-  const { items } = arg.roll();
-  if (items.length !== 1) ctx.fail(message('listHere'));
-  const [item] = items;
-  return { value: item.value.kind === 'number' ? item.value.value : ctx.fail(message('notNumber')), dice: item.dice, item };
-}
+import type { RolledDie, RolledItem, RollFunction } from 'diceglot';
 
 const number = (value: number, dice: readonly RolledDie[]): { items: RolledItem[] } => ({ items: [{ value: { kind: 'number', value }, dice }] });
 
@@ -20,18 +12,18 @@ const comparison = (holds: (left: number, right: number) => boolean): RollFuncti
   args: { min: 2, max: 2 },
   evaluate(args, ctx) {
     if (ctx.average) ctx.fail(message('noAverage'));
-    const [left, right] = args.map((arg) => single(arg, ctx));
-    return number(Number(holds(left.value, right.value)), [...left.dice, ...right.dice]);
+    const [left, right] = args.map((arg) => arg.number());
+    return number(Number(holds(left.value, right.value)), [...left.item.dice, ...right.item.dice]);
   },
 });
 
 /** The first argument, and then what is added to each of its dice. */
 const each: RollFunction = {
   args: { min: 2, max: null },
-  evaluate(args, ctx) {
-    const [pool, ...added] = args.map((arg) => single(arg, ctx));
-    const count = pool.dice.filter(({ kept }) => kept).length;
-    return number(added.reduce((sum, { value }) => sum + value * count, pool.value), [...pool.dice, ...added.flatMap(({ dice }) => dice)]);
+  evaluate(args) {
+    const [pool, ...added] = args.map((arg) => arg.number());
+    const count = pool.item.dice.filter(({ kept }) => kept).length;
+    return number(added.reduce((sum, { value }) => sum + value * count, pool.value), [...pool.item.dice, ...added.flatMap(({ item }) => item.dice)]);
   },
 };
 
@@ -40,10 +32,10 @@ const count = (holds: (value: number, target: number) => boolean): RollFunction 
   args: { min: 2, max: null },
   evaluate(args, ctx) {
     if (ctx.average) ctx.fail(message('noAverage'));
-    const [pool, target, ...added] = args.map((arg) => single(arg, ctx));
+    const [pool, target, ...added] = args.map((arg) => arg.number());
     const more = added.reduce((sum, { value }) => sum + value, 0);
-    const hits = pool.dice.filter(({ kept, value }) => kept && holds(value + more, target.value)).length;
-    return number(hits, [pool, target, ...added].flatMap(({ dice }) => dice));
+    const hits = pool.item.dice.filter(({ kept, value }) => kept && holds(value + more, target.value)).length;
+    return number(hits, [pool, target, ...added].flatMap(({ item }) => item.dice));
   },
 });
 
@@ -52,7 +44,7 @@ const times: RollFunction = {
   args: { min: 2, max: 2 },
   evaluate([amount, expression], ctx) {
     const wanted = amount.integer(1, ctx.limits.results);
-    return { items: Array.from({ length: wanted }, () => single(expression, ctx).item) };
+    return { items: Array.from({ length: wanted }, () => expression.number().item) };
   },
 };
 
@@ -64,10 +56,10 @@ const allSame: RollFunction = {
     let total = 0;
     // Safeguard SRL1 (docs/safeguards.md): the documentation gives no end, and `roll` stops at the limit of dice.
     for (;;) {
-      const rolled = single(arg, ctx);
-      total += rolled.value;
-      for (const die of rolled.dice) dice.push(die);
-      if (ctx.average || rolled.dice.some(({ value }) => value !== rolled.dice[0].value)) return number(total, dice);
+      const { value: rolled, item } = arg.number();
+      total += rolled;
+      for (const die of item.dice) dice.push(die);
+      if (ctx.average || item.dice.some(({ value }) => value !== item.dice[0].value)) return number(total, dice);
     }
   },
 };

@@ -10,7 +10,7 @@ This is an independent project, not affiliated with, endorsed by or sponsored by
 npm install diceglot diceglot-rollem
 ```
 
-It needs version 2 of diceglot, from 2.1.0 on.
+It needs version 2 of diceglot, from 2.3.0 on.
 
 ## Use
 
@@ -48,7 +48,7 @@ Ideas and use cases are welcome in the [issues](https://github.com/paulosincos/d
 
 ## Versions
 
-The package follows [semantic versioning](https://semver.org), at its own pace: its version says nothing about the one of the engine. The `peerDependencies` say which versions of `diceglot` it works with, now any 2.x from 2.1.0 on.
+The package follows [semantic versioning](https://semver.org), at its own pace: its version says nothing about the one of the engine. The `peerDependencies` say which versions of `diceglot` it works with, now any 2.x from 2.3.0 on.
 
 - **Major:** an export leaves or changes, a formula that was read is refused or means something else, the same random numbers give another result, or the package needs a new major version of `diceglot`.
 - **Minor:** a new export, a new formula that is read, or a newer 2.x of `diceglot` is needed.

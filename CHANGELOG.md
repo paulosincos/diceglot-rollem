@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- It needs diceglot 2.3.0 or later: its functions use `arg.number()` of the engine, in the place of a copy of the same lines here. Every formula rolls as before.
+
 ## 2.0.1
 
 2026-12-30
