@@ -1,6 +1,6 @@
 {
   "name": "diceglot-rollem",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Reads the dice notation of Rollem, the Discord bot, for the diceglot engine. Not affiliated with Rollem.",
   "keywords": [
     "dice",
