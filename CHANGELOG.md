@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.0.1
+
+2026-12-30
+
+- Nothing changes in the package. This version was made to test how it is published.
+
 ## 2.0.0
 
 2026-12-30
