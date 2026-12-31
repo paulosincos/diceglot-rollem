@@ -1,0 +1,56 @@
+{
+  "name": "diceglot-rollem",
+  "version": "2.0.0",
+  "description": "Reads the dice notation of Rollem, the Discord bot, for the diceglot engine. Not affiliated with Rollem.",
+  "keywords": [
+    "dice",
+    "dice-notation",
+    "diceglot",
+    "discord",
+    "parser",
+    "rollem",
+    "ttrpg"
+  ],
+  "homepage": "https://github.com/paulosincos/diceglot-rollem#readme",
+  "bugs": "https://github.com/paulosincos/diceglot-rollem/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulosincos/diceglot-rollem.git"
+  },
+  "license": "MIT",
+  "author": "paulosincos",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src",
+    "docs"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint .",
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"tests/*.test.ts\"",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "diceglot": "^2.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.18.0",
+    "diceglot": "^2.1.0",
+    "eslint": "^10.17.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

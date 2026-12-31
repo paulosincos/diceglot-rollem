@@ -1,0 +1,2 @@
+# Text files have LF on every system.
+* text=auto eol=lf

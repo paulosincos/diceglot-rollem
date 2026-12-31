@@ -1,0 +1,11 @@
+# Changelog
+
+## Unreleased
+
+## 2.0.0
+
+2026-12-30
+
+The first version: the dice notation of Rollem, for diceglot 2.1.0 or later. It was written from the public documentation, and not compared with the bot yet: see the [points in doubt](docs/notation.md#in-doubt).
+
+From here on, the package follows [semantic versioning](README.md#versions).
