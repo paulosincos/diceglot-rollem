@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- It needs diceglot 2.4.0 or later. The errors that were only an English text have a code now, so a program can translate them: `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`. Before, they had the code `text`. Every formula rolls as before.
+
 ## 2.1.0
 
 2026-12-31

@@ -1,4 +1,4 @@
-import { DiceError, MAX_NUMBER, TextReader, isDigit, isNameStart, message, textMessage } from 'diceglot';
+import { DiceError, MAX_NUMBER, TextReader, isDigit, isNameStart, message } from 'diceglot';
 import type { DiceInput, Faces, FormulaNode, Notation, ReadContext, Reading, Span, StepInput, Target } from 'diceglot';
 import { FUNCTIONS } from './functions.ts';
 import type { FunctionName } from './functions.ts';
@@ -88,7 +88,7 @@ class Parser {
     const value = r.readNumber();
     // Safeguard S2 (docs/safeguards.md): the engine refuses more results than this, and the bot more than 100.
     const { results } = this.context.limits;
-    if (value < 1 || value > results) throw new DiceError(textMessage(`The number before "#" goes from 1 to ${results}; it is ${value}.`));
+    if (value < 1 || value > results) throw new DiceError(message('timesRange', { sign: '#', max: results, value }));
     const node = this.context.build.number({ value, start, end: r.position });
     r.skipSpaces();
     r.expect('#');
@@ -121,7 +121,7 @@ class Parser {
   /** Safeguard SRL3 (docs/safeguards.md): a comparison in another place is refused, as the documentation says. */
   private noComparison(): void {
     const op = this.operator(COMPARES);
-    if (op) throw new DiceError(textMessage(`"${op}" at position ${this.r.position - op.length + 1}: a formula has one comparison, and it comes last, outside of any parentheses.`));
+    if (op) throw new DiceError(message('comparisonLast', { name: op, pos: this.r.position - op.length + 1 }));
   }
 
   private sum(): Operand {
@@ -180,7 +180,7 @@ class Parser {
     const after = this.operator(['++', '--', '>>', '<<', '*', '/', '+', '-']);
     r.position = at;
     const mixed = /[-+*/]/.test(before) || (after !== undefined && (counts || after === '*' || after === '/'));
-    if (mixed) throw new DiceError(textMessage(`"${op}" next to another operator can have two results. Use parentheses to say what goes first, as in ${counts ? `(4d6${op}5) + 2` : `(4d6${op}1) * 2`}.`));
+    if (mixed) throw new DiceError(message('twoResults', { name: op, example: counts ? `(4d6${op}5) + 2` : `(4d6${op}1) * 2` }));
   }
 
   private add(op: '++' | '--', left: Operand, right: Operand): Operand {
@@ -211,7 +211,7 @@ class Parser {
   private poolOf(op: string, { pool }: Operand): Pool {
     if (pool) return pool;
     // Safeguard SRL3 (docs/safeguards.md): the documentation does not say what a number is for these operators.
-    throw new DiceError(textMessage(`"${op}" works on each die, so what is before it can only have dice, as in 4d6${op}2 or (2d6 + 1d8)${op}2.`));
+    throw new DiceError(message('onlyDiceBefore', { name: op }));
   }
 
   /** Safeguard S6 (docs/safeguards.md): every call that can call itself again passes here first. */
@@ -379,7 +379,9 @@ class Parser {
     if (!name || this.context.modifiers.has(/^[a-z]*/.exec(r.rest())?.[0] ?? '')) return null;
     const written = count?.type === 'number' ? count.value : 1;
     const wanted = ALL_SAME[name];
-    if (wanted === null ? written < 2 : written !== wanted) throw new DiceError(textMessage(`"${name}" at position ${face + 1} is for ${wanted === null ? 'two dice or more' : `${wanted} dice`}, such as ${wanted ?? 4}d6${name}.`));
+    const what = { name, pos: face + 1, example: `${wanted ?? 4}d6${name}` };
+    if (wanted === null && written < 2) throw new DiceError(message('diceAtLeast', { ...what, min: 2 }));
+    if (wanted !== null && written !== wanted) throw new DiceError(message('diceExactly', { ...what, count: wanted }));
     r.position += name.length;
     const unsorted = r.startsWith('ns');
     if (unsorted) r.position += 2;

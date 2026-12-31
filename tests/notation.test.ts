@@ -152,9 +152,9 @@ test('dice that all show the same are rolled again, and added', () => {
   ]);
   assert.equal(roll('3d6taro', [6, 1, 5, 3]).text, '3d6taro = [5, 3, 1]taro = 9');
   assert.equal(roll('3d6tarons', [6, 1, 5, 3]).text, '3d6tarons = [1, 5, 3]tarons = 9');
-  assert.match(error('3d6daro'), /"daro" at position 4 is for 2 dice/);
-  assert.match(error('2d6taro'), /is for 3 dice/);
-  assert.match(error('d6aro'), /is for two dice or more/);
+  assert.deepEqual([code('3d6daro'), error('3d6daro')], ['diceExactly', '"daro" at position 4 is for 2 dice, such as 2d6daro.']);
+  assert.deepEqual([code('2d6taro'), error('2d6taro')], ['diceExactly', '"taro" at position 4 is for 3 dice, such as 3d6taro.']);
+  assert.deepEqual([code('d6aro'), error('d6aro')], ['diceAtLeast', '"aro" at position 3 is for 2 dice or more, such as 4d6aro.']);
 });
 
 test('a critical range changes only the highlight', () => {
@@ -177,7 +177,8 @@ test('comparisons give 1 or 0, and are the last operator', () => {
     ['9 >= (3 * 4)', [], 0],
     ['3 < 1d6 + 1', [[6, 3]], 1],
   ]);
-  for (const formula of ['1 < 2 < 3', '1d6 = 3 >= 1', '(1d6 > 3) * 2', '(1d6 > 3)', '4d6>>(1 = 1)']) assert.match(error(formula), /a formula has one comparison, and it comes last/, formula);
+  for (const formula of ['1 < 2 < 3', '1d6 = 3 >= 1', '(1d6 > 3) * 2', '(1d6 > 3)', '4d6>>(1 = 1)']) assert.equal(code(formula), 'comparisonLast', formula);
+  assert.equal(error('1 < 2 < 3'), '"<" at position 7: a formula has one comparison, and it comes last, outside of any parentheses.');
 });
 
 test('the same expression, many times', () => {
@@ -192,7 +193,7 @@ test('the same expression, many times', () => {
   assert.equal(code('2#3#1d6'), 'unexpected');
   assert.equal(code('(2#1d6)'), 'unexpected');
   // The program can ask for fewer.
-  assert.equal(code('6#1d6', { limits: { results: 5 } }), 'text');
+  assert.equal(code('6#1d6', { limits: { results: 5 } }), 'timesRange');
 });
 
 test('the text at the end is a comment', () => {
@@ -209,11 +210,14 @@ test('a part that a space took away is not a comment (Safeguard SRL2)', () => {
 
 test('a formula that can have two results needs parentheses (Safeguard SRL3)', () => {
   for (const formula of ['4d6++2*3', '4d6++2/3', '2d6+2d6++1', '2*2d6++1', '2d6 - 2d6--1', '2d6++1+2d6++1', '4d6>>5+1', '4d6>>5*2', '1+4d6>>5', '2d6+2d6>>5', '4d6>>5>>2', '4d6>>5++1', '4d6++1>>5-1', '(1+4d6>>5)']) {
-    assert.match(error(formula), /Use parentheses to say what goes first/, formula);
+    assert.equal(code(formula), 'twoResults', formula);
   }
   for (const formula of ['5++2', '5>>2', '(4d6+1)>>2', '(2d6-2d6)>>2', '(2d6*2)++1', '(4d6>>2)>>1', 'B5++1', '(2d6++1 + 1)>>2']) {
-    assert.match(error(formula), /works on each die, so what is before it can only have dice/, formula);
+    assert.equal(code(formula), 'onlyDiceBefore', formula);
   }
+  assert.match(error('4d6++2*3'), /as in \(4d6\+\+1\) \* 2\.$/);
+  assert.match(error('4d6>>5+1'), /as in \(4d6>>5\) \+ 2\.$/);
+  assert.match(error('5++2'), /can only have dice, as in 4d6\+\+2 or \(2d6 \+ 1d8\)\+\+2\.$/);
   for (const formula of ['4d6d1!', '4d6!!', '4d6d1k2', '4d6nsns', '4d6k1!5']) assert.equal(code(formula), 'repeatedModifier', formula);
 });
 
