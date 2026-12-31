@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.2.1
+
+2026-12-31
+
 - Fixed: `5d6 [fire] + 1` is refused. Before, `[fire] + 1` was a comment, and the 1 was lost. Write `5d6 + 1 [fire]`, or a `\` before the comment (DRL11).
 
 ## 2.2.0
