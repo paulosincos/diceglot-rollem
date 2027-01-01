@@ -11,7 +11,8 @@ import type { FunctionName } from './functions.ts';
  *   comparison := sum [('<=' | '>=' | '<' | '>' | '=') sum]
  *   sum        := product (('+' | '-') product)*
  *   product    := each (('*' | '/') each)*
- *   each       := value (('++' | '--') value)* [('<<' | '>>') value]
+ *   each       := signed (('++' | '--') signed)* [('<<' | '>>') signed]
+ *   signed     := ['+' | '-'] signed | value
  *   value      := integer | dice | '(' sum ')'
  *   dice       := [integer] 'd' (integer | 'F') modifier* | ('B' | 'G' | 'W') integer ['!']
  *   modifier   := '!' [integer] | ('k' | 'kh' | 'kl' | 'd' | 'dh' | 'dl' | 'c') integer | 'ns' | 'aro' | 'daro' | 'taro'
@@ -26,6 +27,9 @@ const BURNING_WHEEL: Readonly<Record<string, number>> = { B: 4, G: 3, W: 2 };
 
 /** How many dice each roll of Tunnels & Trolls has; null is any number from 2 on. */
 const ALL_SAME: Readonly<Record<string, number | null>> = { aro: null, daro: 2, taro: 3 };
+
+/** What a part of a roll starts with. Capital letters, and a `d` apart from its number, are of a roll too. */
+const PIECE = /^(?:\d*\s*d\s*(?:\d|F(?![a-z]))|!|ns(?![a-z])|[dt]?aro(?![a-z])|(?:kh|kl|k|dh|dl|c|[BGW])\d)\S*/i;
 
 const KEEP_AND_DROP = ['kh', 'kl', 'k', 'dh', 'dl', 'd'];
 
@@ -102,11 +106,11 @@ class Parser {
     if (r.done) return;
     if (r.position === end) throw r.peek() === ')' ? new DiceError(message('unmatchedClose')) : r.unexpected();
     // Safeguard SRL2 (docs/safeguards.md): a part of a roll that a space took away is not a comment.
-    const lost = /^(?:\d*d[\dF]|!|ns(?![a-z])|[dt]?aro(?![a-z])|(?:kh|kl|k|dh|dl|c)\d)\S*/.exec(r.rest());
-    if (lost) throw new DiceError(message('textLooksLikeDice', { text: lost[0], pos: r.position + 1 }));
-    // `4d6 [fire] + 1`: other notations have a label there, and the formula goes on after it.
-    const label = /^((?:\[[^\]]*\]\s*)+)([-+*/<>=]+[\s(]*(?:\d|d[\dF]|[BGW]\d)\S*)/.exec(r.rest());
-    if (label) throw new DiceError(message('textLooksLikeDice', { text: label[2], pos: r.position + label[1].length + 1 }));
+    // `4d6 [fire] + 1` and `4d6 [fire] 2d6 [cold]`: other notations have a label there, and the formula goes on after it.
+    const labels = /^(?:\[[^\]]*\]\s*)*/.exec(r.rest())?.[0] ?? '';
+    const rest = r.rest(r.position + labels.length);
+    const lost = PIECE.exec(rest) ?? (labels ? /^[-+*/<>=]+[\s(]*(?:\d|d[\dF]|[BGW]\d)\S*/i.exec(rest) : null);
+    if (lost) throw new DiceError(message('textLooksLikeDice', { text: lost[0], pos: r.position + labels.length + 1 }));
   }
 
   // Calculations. Each one leaves the cursor just after its last character.
@@ -156,15 +160,15 @@ class Parser {
   /** `4d6++2`, `4d6--1` and `7d10>>8`. */
   private each(): Operand {
     const from = this.r.position;
-    let left = this.value();
+    let left = this.signed();
     let last: string | null = null;
     for (let op = this.operator(['++', '--']); op; op = this.operator(['++', '--'])) {
-      left = this.add(op, left, this.value());
+      left = this.add(op, left, this.signed());
       last = op;
     }
     const compare = this.operator(['>>', '<<']);
     if (compare) {
-      left = this.count(compare, left, this.value());
+      left = this.count(compare, left, this.signed());
       last = compare;
     }
     if (last) this.alone(last, from);
@@ -238,6 +242,28 @@ class Parser {
 
   // Values
 
+  /** `-1` and `1d20 + -1`. The documentation does not say that a sign is read, nor that it is not. Two equal ones are `++` or `--`. */
+  private signed(): Operand {
+    const { r } = this;
+    r.skipSpaces();
+    const start = r.position;
+    const sign = r.peek();
+    if ((sign !== '+' && sign !== '-') || r.peek(1) === sign) return this.value();
+    r.position++;
+    this.deeper();
+    const { node, end } = this.signed();
+    this.depth--;
+    return plain(this.context.build.sign({ sign, expr: node(), start, end }));
+  }
+
+  /** What is right after `aro` or a Burning Wheel roll, which take nothing after them. */
+  private nothingAfter(): void {
+    const { r } = this;
+    const word = /^[a-z]*/.exec(r.rest())?.[0] ?? '';
+    if (this.context.modifiers.has(word)) throw new DiceError(message('repeatedModifier', { name: word, pos: r.position + 1 }));
+    if (isNameStart(r.peek()) || r.peek() === '!') throw r.unexpected();
+  }
+
   private value(): Operand {
     const { r } = this;
     r.skipSpaces();
@@ -289,7 +315,7 @@ class Parser {
       r.position++;
       steps.push({ type: 'explode', times: ENDLESS });
     }
-    if (isNameStart(r.peek())) throw r.unexpected();
+    this.nothingAfter();
     const end = r.position;
     steps.push(SORTED, success('>=', build.number({ value: lowest, start, end })));
     return plain(build.dice({ count, faces: 6, steps, start, end }));
@@ -388,7 +414,7 @@ class Parser {
     r.position += name.length;
     const unsorted = r.startsWith('ns');
     if (unsorted) r.position += 2;
-    if (isNameStart(r.peek()) || r.peek() === '!') throw r.unexpected();
+    this.nothingAfter();
     const end = r.position;
     const node = once(() => this.call('allsame', [this.context.build.dice({ count, faces, steps: unsorted ? [] : [SORTED], start, end: face })], { start, end }));
     return { start, end, node, pool: { base: node, dice: null, added: [] } };

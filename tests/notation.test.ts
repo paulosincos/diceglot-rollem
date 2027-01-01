@@ -277,7 +277,6 @@ test('a wrong formula says what is wrong', () => {
     B: 'unexpected',
     B5x: 'unexpected',
     b5: 'unexpected',
-    '-1d6': 'unexpected',
     '2(3)': 'unexpected',
     strength: 'unexpected',
     '99999999999999999999': 'tooLarge',
@@ -323,4 +322,61 @@ test('no text throws anything but the error of a formula', () => {
     if (engine.tryRoll(formula, { random: next, limits: { dice: 200 } }).ok) rolled++;
   }
   assert.ok(rolled > 1000, `only ${rolled} formulas were rolled`);
+});
+
+test('a count in parentheses can be on the right of any operator', () => {
+  assert.equal(total('2*(4d6>>5)', [[6, 5, 6, 1, 2]]), 4);
+  assert.equal(total('2-(4d6>>5)', [[6, 5, 6, 1, 2]]), 0);
+});
+
+test('an unknown modifier is named whole', () => {
+  const result = engine.tryRoll('4d6khx');
+  assert.deepEqual(!result.ok && result.error.vars, { name: 'khx', pos: 4 });
+});
+
+test('a formula of exactly the limit of characters is read', () => {
+  assert.deepEqual([code('2d6', { limits: { length: 3 } }), code('2d6', { limits: { length: 2 } })], [null, 'tooLong']);
+});
+
+test('the trace keeps the parentheses around the dice of a count', () => {
+  const { trace } = engine.roll('(2d6) >> 4', { random: faces([6, 5, 1]) });
+  assert.ok(trace?.kind === 'call' && trace.args[0].evaluations[0].kind === 'paren');
+});
+
+test('a piece of a roll with capital letters, apart, of Burning Wheel or after a label is not a comment (Safeguard SRL2)', () => {
+  for (const formula of ['5d6 K3', '5d6 Kh3', '1 d 20', '1d20 D20', '1d20 2 d F', '1d20 B4', '1d20 W6!', '1d20 w6', '4d6 [fire] 2d6 [cold]', '4d6 [fire] k3', '4d6 [fire] [big] + 1']) assert.equal(code(formula), 'textLooksLikeDice', formula);
+  for (const formula of ['1d20 \\B4', '1d20 D&D', '1d20 Dark fire', '1d20 def', '1d20 d flat', '4d6 [fire]', '4d6 [fire] on 2 orcs', '1d20 Good 3']) assert.equal(code(formula), null, formula);
+  const wrong = engine.tryRoll('4d6 [fire] 2d6 [cold]');
+  assert.deepEqual(!wrong.ok && wrong.error.vars, { text: '2d6', pos: 12 });
+});
+
+test('a sign is read before a value, and two equal ones are still an operator of each die', () => {
+  assert.equal(total('1d20+-1', [[20, 7]]), 6);
+  assert.equal(total('-1d4', [[4, 3]]), -3);
+  assert.equal(total('1d20 - -1', [[20, 7]]), 8);
+  assert.equal(total('-(1d4 + 2) * 2', [[4, 3]]), -10);
+  assert.deepEqual(engine.roll('2#-1').totals, [-1, -1]);
+  assert.equal(total('2d6--1', [[6, 3, 4]]), 5);
+  assert.equal(total('2d6++-1', [[6, 3, 4]]), 5);
+  assert.deepEqual(['--1', '++1', '-', '1d20+-'].map((formula) => code(formula)), ['unexpected', 'unexpected', 'endsEarly', 'endsEarly']);
+  assert.equal(code('-2d6>>4'), 'onlyDiceBefore');
+  assert.equal(code(`${'+-'.repeat(60)}1`), 'tooDeep');
+});
+
+test('a list that starts with a minus rolls, as edit gives it', () => {
+  const parts = engine.edit(engine.roll('1d8 - 1d4', { random: faces([8, 5], [4, 3]) }));
+  assert.equal(engine.roll(parts.slice(1)).total, -3);
+});
+
+test('a modifier of the program after aro or a roll of Burning Wheel is named in the error', () => {
+  const triple = { takes: 'nothing', required: false, groups: false, average: false, apply: (dice: { score(points: (value: number) => number): void }) => dice.score((value) => value * 3) } as const;
+  const own = { modifiers: { add: { triple } } };
+  assert.equal(code('2d6triple', own), null);
+  for (const formula of ['2d6darotriple', 'B5triple', 'B5!triple']) assert.equal(code(formula, own), 'repeatedModifier', formula);
+  assert.equal(code('B5x'), 'unexpected');
+});
+
+test('a comparison is one part in edit, as the page says', () => {
+  const parts = engine.edit(engine.roll('1d20 + 4 >= 14', { random: faces([20, 12]) }));
+  assert.equal(parts.length, 1);
 });
