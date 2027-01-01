@@ -34,7 +34,7 @@ The package exports one thing, `rollem`, and `diceglot` is a peer dependency: th
 ## Documentation
 
 - [The notation](docs/notation.md): what can be written, what differs, and what the documentation of Rollem leaves in doubt.
-- [Decisions](docs/decisions.md) and [safeguards](docs/safeguards.md): the choices and the limits behind the code.
+- [Safeguards](docs/safeguards.md), [decisions](docs/decisions.md) and [compromises](docs/compromises.md): the limits and the choices behind the code.
 - [The guides of diceglot](https://github.com/paulosincos/diceglot/tree/main/docs): results, errors, limits, dice from outside and editing a roll work here as in any notation.
 
 ## Roadmap
