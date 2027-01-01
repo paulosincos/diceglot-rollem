@@ -1,5 +1,5 @@
-import { DiceError, MAX_NUMBER, TextReader, isDigit, isNameStart, message } from 'diceglot';
-import type { DiceInput, Faces, FormulaNode, Notation, ReadContext, Reading, Span, StepInput, Target } from 'diceglot';
+import { DiceError, MAX_NUMBER, TextReader, isDigit, isNameStart, message, notesOfComment } from 'diceglot';
+import type { DiceInput, Faces, FormulaNode, Notation, ReadContext, NotedReading, Span, StepInput, Target } from 'diceglot';
 import { FUNCTIONS } from './functions.ts';
 import type { FunctionName } from './functions.ts';
 
@@ -56,7 +56,7 @@ interface Pool {
   added: (() => FormulaNode)[];
 }
 
-function parse(text: string, context: ReadContext): Reading {
+function parse(text: string, context: ReadContext): NotedReading {
   // Safeguards S5 and S21 (docs/safeguards.md): the length is checked before anything is read.
   if (text.length > context.limits.length) throw new DiceError(message('tooLong', { max: context.limits.length }));
   return new Parser(text, context).run();
@@ -72,7 +72,7 @@ class Parser {
     this.context = context;
   }
 
-  run(): Reading {
+  run(): NotedReading {
     const { r } = this;
     r.skipSpaces();
     if (r.done) throw new DiceError(message('empty'));
@@ -81,7 +81,11 @@ class Parser {
     const tree = this.comparison().node();
     const end = r.position;
     this.comment(end);
-    return { tree: amount ? this.call('times', [amount, tree], { start, end }) : tree, end };
+    // A piece of a roll farther on in the comment does not stop the roll, and the person is told.
+    const notes = notesOfComment(r.text, end);
+    // With more beside a comparison, the more would go in its target.
+    const closed = tree.type === 'call' && (Object.values(COMPARISONS) as string[]).includes(tree.name);
+    return { tree: amount ? this.call('times', [amount, tree], { start, end }) : tree, end, notes, closed };
   }
 
   /** The 5 of `5#3d8`, with the cursor after the `#`. */
@@ -462,4 +466,5 @@ export const rollem: Notation = {
   functions: FUNCTIONS,
   modifierNames: MODIFIERS,
   suggestsOthers: true,
+  canBeSuggested: true,
 };
