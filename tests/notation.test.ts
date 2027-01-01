@@ -1,7 +1,8 @@
 // The expected totals are worked out by hand, from what the public documentation of Rollem says.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { random } from 'diceglot';
+import { createEngine, random, rpgdiceroller } from 'diceglot';
+import { rollem } from '../src/index.ts';
 import { code, engine, faces, total } from './helpers.ts';
 
 type Dice = [number, ...number[]][];
@@ -379,4 +380,30 @@ test('a modifier of the program after aro or a roll of Burning Wheel is named in
 test('a comparison is one part in edit, as the page says', () => {
   const parts = engine.edit(engine.roll('1d20 + 4 >= 14', { random: faces([20, 12]) }));
   assert.equal(parts.length, 1);
+});
+
+test('a piece of a roll in the comment gives a note, and the roll goes on', () => {
+  const notes = (formula: string) => engine.roll(formula).notes.map(({ code, vars }) => [code, vars]);
+  assert.deepEqual(notes('1d8 slashing + 2d6'), [['notRolled', { text: '+ 2d6', pos: 14 }]]);
+  for (const formula of ['1d8', '1d8 slashing', '1d8 for 3 goblins', '1d8 \\ slashing + 2d6']) assert.deepEqual(notes(formula), [], formula);
+});
+
+test('the error of another notation suggests this one, when it reads the formula', () => {
+  const other = createEngine({ notation: [rpgdiceroller, rollem] });
+  const suggested = (formula: string) => {
+    const result = other.tryRoll(formula);
+    return result.ok ? null : result.otherNotation;
+  };
+  assert.equal(suggested('5d10>>7'), 'rollem');
+  assert.equal(suggested('4d6??'), undefined);
+});
+
+test('a new part beside a comparison is refused, and does not go in its target', () => {
+  const parts = engine.edit(engine.roll('4d6 > 3', { random: faces([6, 1, 2, 3, 4]) }));
+  const refused = engine.tryRoll([...parts, { text: '1d4' }]);
+  assert.ok(!refused.ok && refused.error.code === 'part');
+  // The repetition takes what is beside it, as in a text.
+  const twice = engine.edit(engine.roll('2#1d6', { random: faces([6, 2, 3]) }));
+  const outcome = engine.roll([...twice, { text: '5' }], { random: faces() });
+  assert.deepEqual([outcome.formula, outcome.totals], ['2#1d6+5', [7, 8]]);
 });

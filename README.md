@@ -48,21 +48,23 @@ Ideas and use cases are welcome in the [issues](https://github.com/paulosincos/d
 
 ## Versions
 
-The package follows [semantic versioning](https://semver.org), at its own pace: its version says nothing about the one of the engine. The `peerDependencies` say which versions of `diceglot` it works with, now any 2.x from 2.4.0 on.
+The package follows [semantic versioning](https://semver.org), at its own pace: its version says nothing about the one of the engine. The `peerDependencies` say which versions of `diceglot` it works with, now any 2.x from 2.6.0 on.
 
 - **Major:** an export leaves or changes, a formula that was read is refused or means something else, the same random numbers give another result, or the package needs a new major version of `diceglot`.
 - **Minor:** a new export, a new formula that is read, or a newer 2.x of `diceglot` is needed.
-- **Patch:** a fix. A formula that did not do what Rollem does, such as one of the [points in doubt](docs/notation.md#in-doubt), may change its result, and the [CHANGELOG](CHANGELOG.md) says so.
+- **Patch:** a fix. A formula that did not do what Rollem does, such as one of the [points in doubt](docs/notation.md#in-doubt), may change its result, and the [CHANGELOG](https://github.com/paulosincos/diceglot-rollem/blob/main/CHANGELOG.md) says so.
 
 ## Development
 
-It needs Node 22.18 or later. Install with `npm ci`.
+The tests use [diceglot](https://github.com/paulosincos/diceglot) from a folder beside this one. Clone it there, run `npm ci && npm run build` in it, and then `npm ci` here. It needs Node 22.18 or later.
 
 ```sh
 npm run check   # types
 npm run lint
 npm test
+npm run test:coverage   # with its floors
 npm run build
+npm run test:package    # the packed file, as a program gets it
 ```
 
 ## License

@@ -11,47 +11,78 @@ on:
 
 permissions:
   contents: read
-  # Trusted publishing signs in with it.
-  id-token: write
 
-concurrency:
-  group: publish
-  cancel-in-progress: false
+# One publication at a time, and none is stopped in the middle.
+concurrency: publish
 
 jobs:
-  publish:
+  # What to do with this release. An empty `channel` is nothing to do: npm has the version.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: plan
+        env:
+          PACKAGE: diceglot-rollem
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(jq -r .version package.json)
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::The tag $TAG does not match the version $VERSION of package.json."
+            exit 1
+          fi
+          # A pre-release such as 1.2.0-beta.1 must not become `latest`.
+          case "$VERSION" in
+            *-*) CHANNEL=next ;;
+            *) CHANNEL=latest ;;
+          esac
+          if npm view "$PACKAGE@$VERSION" version 2>/dev/null | grep -q .; then
+            echo "npm has $PACKAGE $VERSION, so there is nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+            CHANNEL=
+          fi
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+  # Tests and packs, with the newest engine on npm that the package works with. The code of the development dependencies runs here,
+  # where there is nothing to publish with.
+  pack:
+    needs: plan
+    if: needs.plan.outputs.channel != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm install --no-save "diceglot@$(jq -r .peerDependencies.diceglot package.json)"
+      - run: npm run check && npm run lint && npm test
+      # `prepack` builds `dist/` first.
+      - run: npm pack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  # Only this job can publish. It installs nothing and runs no code of a package.
+  publish:
+    needs: [plan, pack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing signs in with it.
+      id-token: write
+    steps:
       - uses: actions/setup-node@v6
         with:
           # npm trusted publishing needs a recent npm.
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-
-      - name: Check the tag, and whether the version is on npm already
-        id: version
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          if [ "$TAG" != "v$VERSION" ]; then
-            echo "Tag '$TAG' does not match the version '$VERSION' in package.json." >&2
-            exit 1
-          fi
-          if [ -n "$(npm view "diceglot-rollem@$VERSION" version 2>/dev/null)" ]; then
-            echo "diceglot-rollem@$VERSION is on npm already; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
-          # A pre-release such as 1.2.0-beta.1 must not become `latest`.
-          case "$VERSION" in
-            *-*) echo "dist-tag=next" >> "$GITHUB_OUTPUT" ;;
-            *) echo "dist-tag=latest" >> "$GITHUB_OUTPUT" ;;
-          esac
-
-      - if: steps.version.outputs.skip != 'true'
-        run: npm ci && npm run check && npm run lint && npm test
-      # `prepack` builds `dist/` first.
-      - if: steps.version.outputs.skip != 'true'
-        run: npm publish --tag "${{ steps.version.outputs.dist-tag }}"
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - run: npm publish ./*.tgz --ignore-scripts --tag "${{ needs.plan.outputs.channel }}"

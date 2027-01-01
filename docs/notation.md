@@ -53,7 +53,7 @@ They are written just after the dice, with no space.
 
 - **A formula that can have two results,** because the documentation does not say which operator goes first. `7d10>>8 + 2` could be a count plus 2, or a target of 10. Write `(7d10>>8) + 2`. The same is true of `5d6++1*2` and of `2d6 + 5d6++1`. After `++` and `--`, a plain `+` or `-` is fine: `5d6++1+2`.
 - **`>>`, `<<`, `++` and `--` after something with a number in it,** such as `(5d6 + 1)>>4`: nothing says if the 1 would count as a die.
-- **A piece of a roll after a space,** such as `5d6 k3`: it would be a comment, and the total would be wrong without a word. When it is a comment, write `\` before it: `1d20 \d20 of my brother`. So are `5d6 K3`, `1 d 20` and `1d20 B4`.
+- **A piece of a roll after a space,** such as `5d6 k3`: it would be a comment, and the total would be wrong without a word. When it is a comment, write `\` before it: `1d20 \d20 of my brother`. So are `5d6 K3`, `1 d 20` and `1d20 B4`. Farther on in the comment, as in `1d8 slashing + 2d6`, the formula rolls, and `outcome.notes` says that the piece was not rolled.
 - **A calculation that goes on after a text in brackets,** such as `5d6 [fire] + 1`, for the same reason: the text would start the comment, and take the `+ 1` with it. Write `5d6 + 1 [fire]`. More dice after it are refused too, as in `4d6 [fire] 2d6 [cold]`.
 
 ## What differs
